@@ -30,7 +30,11 @@ const e = await openEdge();
 try {
   await e.goto(url, 2000);
   await e.evaluate(`localStorage.setItem('w3000.v1', ${JSON.stringify(seed)})`);
-  // 1) 앱 코드를 막고 미리 그린 화면만 본다
+  // 1) 앱 코드를 막고 미리 그린 화면만 본다 (오프라인 저장소가 앱 코드를 대신 내주지 않게 서비스 워커도 건너뛴다)
+  await e.page.send('Network.enable');
+  await e.page.send('Network.setBypassServiceWorker', { bypass: true });
+  // GitHub Pages는 파일을 10분 동안 브라우저 캐시에 두게 해서, 캐시도 꺼야 앱 코드 요청을 막을 수 있다
+  await e.page.send('Network.setCacheDisabled', { cacheDisabled: true });
   await e.page.send('Fetch.enable', { patterns: [{ urlPattern: '*/_expo/static/js/*' }] });
   e.page.on((d) => d.method === 'Fetch.requestPaused' && e.page.send('Fetch.failRequest', { requestId: d.params.requestId, errorReason: 'BlockedByClient' }));
   await e.goto(url, 2000);
