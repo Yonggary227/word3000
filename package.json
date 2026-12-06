@@ -28,7 +28,10 @@
     "web": "expo start --web",
     "typecheck": "tsc --noEmit",
     "build:web": "expo export -p web && node scripts/build-web.mjs",
-    "deploy": "node scripts/deploy.mjs"
+    "deploy": "node scripts/deploy.mjs",
+    "qa:serve": "node scripts/qa/serve.mjs",
+    "qa:features": "node scripts/qa/features.mjs",
+    "qa:boot": "node scripts/qa/boot-match.mjs"
   },
   "private": true
 }

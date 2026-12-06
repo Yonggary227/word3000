@@ -78,8 +78,9 @@ async function showWord() {
     }
   }
 
+  // 뜻은 보여주지 않는다: 알림에서 뜻을 먼저 떠올려 보고, 눌러서 카드 뒷면으로 확인한다
   await self.registration.showNotification(pick[1], {
-    body: pick[2],
+    body: '뜻을 떠올려 보고 눌러서 확인하세요',
     tag: 'w3000-word', // 새 알림이 오면 이전 단어 알림을 바꿔치기해서 쌓이지 않게
     renotify: true,
     icon: BASE + 'icon-192.png',

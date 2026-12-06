@@ -1,0 +1,154 @@
+// 기능 점검: 간격 복습, 진도 백업(내보내기·불러오기), 알림(뜻 가리기), 알림 카드는 영어 면부터
+// 사용: node scripts/qa/serve.mjs 를 띄운 뒤 node scripts/qa/features.mjs [주소=http://localhost:5057/word3000/]
+import { decodeProgress, encodeProgress } from '../../src/lib/backup.ts';
+import { openEdge, sleep } from './edge.mjs';
+
+const url = process.argv[2] || 'http://localhost:5057/word3000/';
+const origin = new URL(url).origin;
+const INTERVALS = [1, 3, 7, 30, 90]; // src/lib/store.tsx와 같아야 한다
+const today = () => Math.floor((Date.now() - new Date().getTimezoneOffset() * 60000) / 86400000);
+let failed = 0;
+const check = (name, ok, detail = '') => {
+  if (!ok) failed++;
+  console.log(`${ok ? '✅' : '❌'} ${name}${detail ? ' — ' + detail : ''}`);
+};
+const seed = (e, st) => e.evaluate(`localStorage.setItem('w3000.v1', ${JSON.stringify(JSON.stringify(st))})`);
+
+const e = await openEdge();
+try {
+  await e.goto(url, 2500);
+
+  // 1) 간격 복습 이전에 외운 단어는 1~7일 뒤로 나눠 일정을 붙인다
+  await seed(e, { done: [1, 2, 3], misses: {}, scope: 'left', order: 'shuffle', front: 'en' });
+  await e.goto(url, 2500);
+  let st = await e.state();
+  const t = today();
+  check(
+    '예전 외운 단어에 복습 일정 붙이기',
+    [1, 2, 3].every((id) => st.reviews?.[id] && st.reviews[id].due >= t + 1 && st.reviews[id].due <= t + 7),
+    JSON.stringify(st.reviews),
+  );
+
+  // 2) 오늘의 복습: 다시 볼 날이 된 3개만 나오고, 기억하면 다음 간격, 잊으면 외운 단어에서 빠진다
+  await seed(e, {
+    done: [1, 2, 3, 4],
+    misses: {},
+    reviews: { 1: { due: t, step: 0 }, 2: { due: t - 2, step: 1 }, 3: { due: t + 5, step: 0 }, 4: { due: t, step: 3 } },
+    scope: 'left',
+    order: 'shuffle',
+    front: 'en',
+  });
+  await e.goto(url, 2500);
+  const home = await e.text(1000);
+  check('홈에 오늘의 복습 3개', /오늘의 복습[\s\S]*?3개/.test(home));
+  await e.click('오늘의 복습');
+  await sleep(700);
+  check('오늘의 복습 카드 3장', (await e.text(60)).includes('1 / 3'));
+  const firstId = await e.evaluate(`(() => { const s = JSON.parse(localStorage.getItem('w3000.v1')); return null; })()`);
+  void firstId;
+  await e.click('계속 기억해요');
+  await sleep(400);
+  await e.click('잊어버렸어요');
+  await sleep(400);
+  await e.click('계속 기억해요');
+  await sleep(700);
+  const end = await e.text(200);
+  check('복습을 마치면 안내', end.includes('오늘 복습을 마쳤어요'), end.slice(0, 80));
+  st = await e.state();
+  const moved = [1, 2, 4].filter((id) => st.reviews[id] && st.reviews[id].due > t);
+  const removed = [1, 2, 4].filter((id) => !st.done.includes(id));
+  check('기억한 2개는 다음 간격으로', moved.length === 2, JSON.stringify(st.reviews));
+  check(
+    '간격이 단계대로 늘어남',
+    moved.every((id) => {
+      const before = { 1: 0, 2: 1, 4: 3 }[id];
+      const step = Math.min(before + 1, INTERVALS.length - 1);
+      return st.reviews[id].step === step && st.reviews[id].due === t + INTERVALS[step];
+    }),
+  );
+  check('잊은 1개는 외운 단어에서 빠지고 헤맨 횟수 +1', removed.length === 1 && st.misses[removed[0]] === 1 && !st.reviews[removed[0]]);
+  check('아직 날이 안 된 단어(3)는 그대로', st.reviews[3]?.due === t + 5);
+
+  // 3) 진도 내보내기: 공유 창으로 넘어간 코드를 풀면 지금 진도와 같다
+  await e.goto(url, 2500);
+  await e.evaluate(`navigator.share = async (d) => { window.__shared = d.text || d.message || d.title; }`);
+  await e.click('진도 내보내기');
+  await sleep(800);
+  const shared = await e.evaluate('window.__shared');
+  check('내보내기 코드가 "단어3000:"으로 시작', typeof shared === 'string' && shared.startsWith('단어3000:'), String(shared).slice(0, 40));
+  if (typeof shared === 'string') {
+    const { progress } = await decodeProgress(shared);
+    st = await e.state();
+    check(
+      '코드를 풀면 지금 진도와 같음',
+      JSON.stringify(progress.done.sort()) === JSON.stringify([...st.done].sort()) &&
+        JSON.stringify(progress.misses) === JSON.stringify(st.misses) &&
+        JSON.stringify(progress.reviews) === JSON.stringify(st.reviews),
+    );
+    console.log('   코드 길이:', shared.length, '글자');
+  }
+
+  // 4) 진도 불러오기: 다른 진도 코드를 붙여 넣으면 확인을 거쳐 그 진도로 바뀐다
+  const other = { done: [10, 20, 1500], misses: { 10: 6 }, reviews: { 10: { due: t + 3, step: 1 } }, options: { scope: 'all', order: 'abc', front: 'ko', lastBand: 2 } };
+  const code = await encodeProgress(other);
+  const big = await encodeProgress({
+    done: Array.from({ length: 3000 }, (_, i) => i + 1),
+    misses: Object.fromEntries(Array.from({ length: 400 }, (_, i) => [i * 7 + 1, (i % 9) + 1])),
+    reviews: Object.fromEntries(Array.from({ length: 3000 }, (_, i) => [i + 1, { due: t + (i % 90), step: i % 5 }])),
+    options: other.options,
+  });
+  console.log('   3,000개를 모두 외웠을 때 코드 길이:', big.length, '글자');
+  await e.click('진도 불러오기');
+  await sleep(600);
+  await e.evaluate(`document.querySelector('textarea').focus()`);
+  await e.page.send('Input.insertText', { text: '  ' + code + '\n' });
+  await sleep(300);
+  e.dialogs.length = 0;
+  await e.click('불러오기');
+  await sleep(900);
+  st = await e.state();
+  check('바꾸기 전에 확인을 물음', e.dialogs.some((m) => m.includes('바꿀까요')), e.dialogs[0]);
+  check(
+    '불러온 진도로 바뀜',
+    JSON.stringify(st.done) === JSON.stringify(other.done) && st.misses[10] === 6 && st.reviews[10]?.step === 1 && st.front === 'ko' && st.lastBand === 2,
+    JSON.stringify(st),
+  );
+  // 엉터리 코드는 거절
+  await e.click('진도 불러오기');
+  await sleep(500);
+  await e.evaluate(`document.querySelector('textarea').focus()`);
+  await e.page.send('Input.insertText', { text: 'hello world' });
+  e.dialogs.length = 0;
+  await e.click('불러오기');
+  await sleep(500);
+  check('엉터리 코드는 거절', e.dialogs.some((m) => m.includes('진도 코드가 아니에요')) && (await e.state()).done.length === 3);
+  await e.click('닫기');
+
+  // 5) 알림: 뜻은 가리고 영어만, 알림 카드는 '한글 먼저' 설정이어도 영어 면부터
+  await e.browser.send('Browser.grantPermissions', { origin, permissions: ['notifications'] });
+  let regId = null;
+  e.page.on((d) => {
+    if (d.method === 'ServiceWorker.workerRegistrationUpdated') {
+      const r = d.params.registrations.find((x) => x.scopeURL.startsWith(origin + '/word3000/') && !x.isDeleted);
+      if (r) regId = r.registrationId;
+    }
+  });
+  await e.page.send('ServiceWorker.enable');
+  await e.goto(url, 6000);
+  await e.page.send('ServiceWorker.deliverPushMessage', { origin, registrationId: regId, data: '' });
+  await sleep(600);
+  const notes = await e.evaluate(`navigator.serviceWorker.ready.then((r) => r.getNotifications()).then((ns) => ns.map((n) => [n.title, n.body]))`);
+  check('알림에 뜻이 안 보임', notes?.length === 1 && !/[가-힣]/.test(notes[0][0]) && notes[0][1].includes('떠올려'), JSON.stringify(notes));
+
+  await e.goto(url + '?word=143', 3000); // certain, 설정은 front: 'ko'
+  const front = await e.evaluate(
+    `(() => { const f = [...document.querySelectorAll('div')].filter((d) => getComputedStyle(d).borderTopLeftRadius === '24px').find((d) => Number(getComputedStyle(d).opacity) > 0.5); return f && f.innerText; })()`,
+  );
+  check("알림 카드는 '한글 먼저'여도 영어 면부터", /certain/.test(front || '') && !/확실한/.test(front || ''), (front || '').replace(/\n/g, ' '));
+
+  check('화면 오류 없음', e.errors.length === 0, e.errors.join(' | '));
+} finally {
+  e.close();
+}
+console.log(failed ? `\n${failed}개 실패` : '\n모두 통과');
+process.exit(failed ? 1 : 0);

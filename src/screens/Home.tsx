@@ -1,21 +1,26 @@
-import { Children, Fragment, type ReactNode } from 'react';
+import { Children, Fragment, useState, type ReactNode } from 'react';
 import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
+import { ImportProgressModal, useExportProgress } from '@/components/Backup';
 import { PushToggle } from '@/components/PushToggle';
 import { Seg } from '@/components/Seg';
 import { useNav } from '@/lib/nav';
 import { pushSupported } from '@/lib/push';
-import { HARD_MIN, useStore } from '@/lib/store';
+import { HARD_MIN, today, useStore } from '@/lib/store';
 import { fonts, useTheme, type Theme } from '@/lib/theme';
 import { BANDS, WORDS } from '@/lib/words';
 
 // public/index.html의 미리 그린 첫 화면(#boot)이 이 화면과 같은 모양이다. 바꿀 때 함께 바꾼다.
 export default function Home() {
   const t = useTheme();
-  const { done, misses, options, setOption } = useStore();
+  const { done, misses, reviews, options, setOption } = useStore();
   const { push } = useNav();
   const hardCount = Object.values(misses).filter((n) => n >= HARD_MIN).length;
+  const t0 = today();
+  const dueCount = [...done].filter((id) => (reviews[id]?.due ?? 0) <= t0).length;
+  const exportProgress = useExportProgress();
+  const [importing, setImporting] = useState(false);
 
   return (
     <SafeAreaView style={{ flex: 1, backgroundColor: t.bg }}>
@@ -98,7 +103,14 @@ export default function Home() {
 
         <Text style={[styles.section, { color: t.muted }]}>복습</Text>
         <Group t={t}>
-          <Row t={t} label="외운 단어 복습" count={done.size} onPress={() => push({ name: 'study', mode: 'review' })} />
+          <Row
+            t={t}
+            label="오늘의 복습"
+            hint="외운 단어를 잊을 때쯤 다시 보기"
+            count={dueCount}
+            onPress={() => push({ name: 'study', mode: 'due' })}
+          />
+          <Row t={t} label="외운 단어 전체" count={done.size} onPress={() => push({ name: 'study', mode: 'review' })} />
           <Row
             t={t}
             label="어려운 단어 복습"
@@ -109,9 +121,14 @@ export default function Home() {
           <Row t={t} label="단어 찾기" onPress={() => push({ name: 'search' })} />
         </Group>
 
-        <Text style={[styles.note, { color: t.muted }]}>
-          진도는 이 휴대폰에만 저장돼요 · 출처: Paul Nation BNC/COCA 1k~3k
-        </Text>
+        <Text style={[styles.section, { color: t.muted }]}>백업</Text>
+        <Group t={t}>
+          <Row t={t} label="진도 내보내기" hint="코드로 만들어 카카오톡·메모에 보관" onPress={exportProgress} />
+          <Row t={t} label="진도 불러오기" onPress={() => setImporting(true)} />
+        </Group>
+        <ImportProgressModal visible={importing} onClose={() => setImporting(false)} />
+
+        <Text style={[styles.note, { color: t.muted }]}>출처: Paul Nation BNC/COCA 1k~3k</Text>
       </ScrollView>
     </SafeAreaView>
   );

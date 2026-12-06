@@ -8,7 +8,7 @@ const isWeb = Platform.OS === 'web';
 // 화면이 3개뿐이라 화면 이동 도구(Expo Router) 대신 "지금 보는 화면 목록"을 직접 관리한다
 export type Route =
   | { name: 'home' }
-  | { name: 'study'; band?: Band; mode?: 'band' | 'review' | 'hard' | 'single'; wordId?: number }
+  | { name: 'study'; band?: Band; mode?: 'band' | 'review' | 'due' | 'hard' | 'single'; wordId?: number }
   | { name: 'search' };
 
 // 웹: 단어 알림을 눌러 열면 주소가 /word3000/?word=123 이다. 그 단어 카드부터 보여주고 주소는 깨끗하게 되돌린다.

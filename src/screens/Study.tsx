@@ -16,7 +16,7 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 
 import { fitFontSize } from '@/lib/fit';
 import { useNav } from '@/lib/nav';
-import { HARD_MIN, useStore } from '@/lib/store';
+import { HARD_MIN, INTERVALS, today, useStore } from '@/lib/store';
 import { fonts, useTheme, type Theme } from '@/lib/theme';
 import { WORD_BY_ID, WORDS, type Band, type Sense, type Word } from '@/lib/words';
 
@@ -35,8 +35,8 @@ function speak(text: string) {
   Speech.speak(text, { language: 'en-US', rate: 0.9 });
 }
 
-// single: 단어 알림을 눌러 연 그 단어 한 장
-export type StudyMode = 'band' | 'review' | 'hard' | 'single';
+// review: 외운 단어 전체, due: 오늘 다시 볼 날이 된 외운 단어(간격 복습), single: 단어 알림을 눌러 연 그 단어 한 장
+export type StudyMode = 'band' | 'review' | 'due' | 'hard' | 'single';
 
 export default function Study({
   band: bandProp,
@@ -51,10 +51,11 @@ export default function Study({
   const { height, width } = useWindowDimensions();
   // 카드 너비의 약 1/3 이상 밀어야 넘어간다 (조금 밀다 놓으면 제자리로)
   const swipeDistance = Math.max(110, Math.min(width, 480) * 0.33);
-  const review = mode === 'review';
+  // 외운 단어를 다시 보는 모드: 버튼이 '계속 기억해요 / 잊어버렸어요'가 된다
+  const review = mode === 'review' || mode === 'due';
   const band: Band | 0 = mode === 'band' ? (bandProp ?? 1) : 0;
   const { back, replace } = useNav();
-  const { done, misses, options, setDone, addMiss, setOption } = useStore();
+  const { done, misses, reviews, options, setDone, remember, addMiss, setOption } = useStore();
 
   // 구간 학습을 시작하면 그 구간을 '지금 공부 중인 구간'으로 기억한다
   useEffect(() => {
@@ -63,6 +64,10 @@ export default function Study({
 
   const buildDeck = () => {
     if (mode === 'single') return wordId && WORD_BY_ID.has(wordId) ? [wordId] : [];
+    if (mode === 'due') {
+      const t = today();
+      return shuffle(WORDS.filter((w) => done.has(w.id) && (reviews[w.id]?.due ?? 0) <= t).map((w) => w.id));
+    }
     if (mode === 'hard') {
       // 많이 헤맨 단어부터
       return WORDS.filter((w) => (misses[w.id] ?? 0) >= HARD_MIN)
@@ -105,6 +110,7 @@ export default function Study({
   const know = () => {
     if (!current) return;
     setDone(current.id, true);
+    if (review) remember(current.id);
     if (mode === 'single') setSingleResult('know');
     next();
   };
@@ -175,7 +181,9 @@ export default function Study({
     mode === 'band' ? t.band[band as Band] : mode !== 'review' && current ? t.band[current.band] : t.accent;
   const chipBg = mode === 'band' ? t.band[band as Band] : t.accent;
   const chipText = mode === 'band' ? t.onBand : t.onAccent;
-  const chipLabel = { band: `${band}k`, review: '복습', hard: '어려운 단어', single: '알림 단어' }[mode];
+  const chipLabel = { band: `${band}k`, review: '복습', due: '오늘의 복습', hard: '어려운 단어', single: '알림 단어' }[mode];
+  // 알림 카드는 알림에서 이미 영어를 봤으니, 뜻을 떠올려 보도록 항상 영어 면부터 보여준다
+  const front = mode === 'single' ? 'en' : options.front;
   const cardHeight = Math.max(330, Math.min(height * 0.58, 440));
 
   return (
@@ -219,14 +227,14 @@ export default function Study({
                   {mode === 'hard' && (
                     <Text style={[styles.missMark, { color: t.muted }]}>{misses[current.id] ?? 0}번 헤맨 단어</Text>
                   )}
-                  {options.front === 'en' ? (
+                  {front === 'en' ? (
                     <EnglishFront word={current} done={done.has(current.id)} t={t} width={width} />
                   ) : (
                     <KoreanFront word={current} done={done.has(current.id)} t={t} width={width} />
                   )}
                 </Face>
                 <Face side="back" flip={flip} color={color} t={t} active={flipped}>
-                  {options.front === 'en' ? (
+                  {front === 'en' ? (
                     <EnglishBack word={current} t={t} width={width} />
                   ) : (
                     <KoreanBack word={current} t={t} width={width} />
@@ -574,12 +582,14 @@ function Finished({
   const empty = {
     band: [`${band}k 완료`, "이 구간 1,000단어를 모두 외웠어요.\n'보여줄 단어'를 전체로 바꾸면 다시 볼 수 있어요."],
     review: ['아직 외운 단어가 없어요', "카드에서 '외웠어요'를 누른 단어가 여기 모입니다."],
+    due: ['오늘 복습할 단어가 없어요', `외운 단어는 ${INTERVALS.slice(0, 4).join('일 · ')}일 뒤에 다시 나와요.`],
     hard: ['어려운 단어가 없어요', `'다시 볼게요'를 ${HARD_MIN}번 이상 누른 단어가 여기 모입니다.`],
     single: ['단어를 찾지 못했어요', '처음 화면에서 공부를 이어가세요.'],
   }[mode];
   const lap = {
     band: `남은 단어 ${left.toLocaleString()}개`,
     review: '외운 단어를 모두 훑어봤어요.',
+    due: '오늘 복습을 마쳤어요. 기억한 단어는 더 긴 간격 뒤에 다시 나와요.',
     hard: '어려운 단어를 모두 훑어봤어요.',
     single: '다음 알림에서 또 만나요.',
   }[mode];

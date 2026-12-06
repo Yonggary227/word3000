@@ -119,13 +119,21 @@
         </div>
         <p class="section">복습</p>
         <div class="group">
-          <div class="row"><span class="label">외운 단어 복습</span><span class="count" data-count="done">0개</span><span class="chev">›</span></div>
+          <div class="row"><span class="label">오늘의 복습<span class="hint">외운 단어를 잊을 때쯤 다시 보기</span></span><span class="count" data-count="due">0개</span><span class="chev">›</span></div>
+          <div class="sep"></div>
+          <div class="row"><span class="label">외운 단어 전체</span><span class="count" data-count="done">0개</span><span class="chev">›</span></div>
           <div class="sep"></div>
           <div class="row"><span class="label">어려운 단어 복습<span class="hint">5번 이상 헤맨 단어</span></span><span class="count" data-count="hard">0개</span><span class="chev">›</span></div>
           <div class="sep"></div>
           <div class="row"><span class="label">단어 찾기</span><span class="chev">›</span></div>
         </div>
-        <p class="note">진도는 이 휴대폰에만 저장돼요 · 출처: Paul Nation BNC/COCA 1k~3k</p>
+        <p class="section">백업</p>
+        <div class="group">
+          <div class="row"><span class="label">진도 내보내기<span class="hint">코드로 만들어 카카오톡·메모에 보관</span></span><span class="chev">›</span></div>
+          <div class="sep"></div>
+          <div class="row"><span class="label">진도 불러오기</span><span class="chev">›</span></div>
+        </div>
+        <p class="note">출처: Paul Nation BNC/COCA 1k~3k</p>
       </div>
     </div>
     <script>
@@ -146,6 +154,11 @@
         var hard = Object.keys(misses).filter(function (k) { return misses[k] >= 5; }).length;
         document.querySelector('[data-count="done"]').textContent = done.length.toLocaleString() + '개';
         document.querySelector('[data-count="hard"]').textContent = hard.toLocaleString() + '개';
+        // 오늘의 복습: 다시 볼 날(reviews[id].due)이 오늘 이전인 외운 단어 (src/lib/store.tsx의 today()와 같은 날짜 계산)
+        var reviews = st.reviews || {};
+        var todayNo = Math.floor((Date.now() - new Date().getTimezoneOffset() * 60000) / 86400000);
+        var due = done.filter(function (id) { return reviews[id] && reviews[id].due <= todayNo; }).length;
+        document.querySelector('[data-count="due"]').textContent = due.toLocaleString() + '개';
         // 단어 알림 줄은 알림을 받을 수 있는 곳(홈 화면 웹앱 등)에서만 보인다 (src/lib/push.ts의 pushSupported와 같은 조건)
         var canPush = 'serviceWorker' in navigator && 'PushManager' in window && 'Notification' in window && location.pathname.indexOf('/word3000') === 0;
         if (!canPush) document.querySelectorAll('[data-push]').forEach(function (el) { el.remove(); });
