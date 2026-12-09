@@ -1,4 +1,4 @@
-// 기능 점검: 간격 복습, 진도 백업(내보내기·불러오기), 알림(뜻 가리기), 알림 카드는 영어 면부터
+// 기능 점검: 간격 복습, 설정 화면, 진도 백업(내보내기·불러오기), 알림(단어와 뜻)
 // 사용: node scripts/qa/serve.mjs 를 띄운 뒤 node scripts/qa/features.mjs [주소=http://localhost:5057/word3000/]
 import { decodeProgress, encodeProgress } from '../../src/lib/backup.ts';
 import { openEdge, sleep } from './edge.mjs';
@@ -69,8 +69,26 @@ try {
   check('잊은 1개는 외운 단어에서 빠지고 헤맨 횟수 +1', removed.length === 1 && st.misses[removed[0]] === 1 && !st.reviews[removed[0]]);
   check('아직 날이 안 된 단어(3)는 그대로', st.reviews[3]?.due === t + 5);
 
-  // 3) 진도 내보내기: 공유 창으로 넘어간 코드를 풀면 지금 진도와 같다
+  // 3) 설정 화면: 홈에는 학습 설정·백업이 없고, 톱니바퀴를 누르면 설정 화면에 있다. 바꾼 설정은 저장된다.
   await e.goto(url, 2500);
+  const homeText = await e.text(2000);
+  check('홈에 학습 설정·백업이 없음', !homeText.includes('학습 설정') && !homeText.includes('진도 내보내기'));
+  await e.evaluate(`document.querySelector('[aria-label="설정"]').click()`);
+  await sleep(600);
+  const setText = await e.text(2000);
+  check('톱니바퀴 → 설정 화면', ['학습 설정', '보여줄 단어', '순서', '먼저 보여줄 면', '백업', '진도 내보내기', '진도 불러오기'].every((x) => setText.includes(x)));
+  await e.click('알파벳순');
+  await sleep(300);
+  check('설정 화면에서 바꾼 설정이 저장됨', (await e.state()).order === 'abc');
+  await e.click('섞기');
+  await sleep(300);
+  await e.click('← 처음');
+  await sleep(600);
+  check('← 처음으로 홈에 돌아옴', (await e.text(200)).includes('가장 자주 쓰이는'));
+
+  // 4) 진도 내보내기(설정 화면): 공유 창으로 넘어간 코드를 풀면 지금 진도와 같다
+  await e.evaluate(`document.querySelector('[aria-label="설정"]').click()`);
+  await sleep(600);
   await e.evaluate(`navigator.share = async (d) => { window.__shared = d.text || d.message || d.title; }`);
   await e.click('진도 내보내기');
   await sleep(800);
@@ -88,7 +106,7 @@ try {
     console.log('   코드 길이:', shared.length, '글자');
   }
 
-  // 4) 진도 불러오기: 다른 진도 코드를 붙여 넣으면 확인을 거쳐 그 진도로 바뀐다
+  // 5) 진도 불러오기: 다른 진도 코드를 붙여 넣으면 확인을 거쳐 그 진도로 바뀐다
   const other = { done: [10, 20, 1500], misses: { 10: 6 }, reviews: { 10: { due: t + 3, step: 1 } }, options: { scope: 'all', order: 'abc', front: 'ko', lastBand: 2 } };
   const code = await encodeProgress(other);
   const big = await encodeProgress({
@@ -124,7 +142,7 @@ try {
   check('엉터리 코드는 거절', e.dialogs.some((m) => m.includes('진도 코드가 아니에요')) && (await e.state()).done.length === 3);
   await e.click('닫기');
 
-  // 5) 알림: 뜻은 가리고 영어만, 알림 카드는 '한글 먼저' 설정이어도 영어 면부터
+  // 6) 알림: 앱을 열지 않아도 공부가 되게 영어 단어(제목)와 뜻(내용)을 함께 보여준다
   await e.browser.send('Browser.grantPermissions', { origin, permissions: ['notifications'] });
   let regId = null;
   e.page.on((d) => {
@@ -138,13 +156,13 @@ try {
   await e.page.send('ServiceWorker.deliverPushMessage', { origin, registrationId: regId, data: '' });
   await sleep(600);
   const notes = await e.evaluate(`navigator.serviceWorker.ready.then((r) => r.getNotifications()).then((ns) => ns.map((n) => [n.title, n.body]))`);
-  check('알림에 뜻이 안 보임', notes?.length === 1 && !/[가-힣]/.test(notes[0][0]) && notes[0][1].includes('떠올려'), JSON.stringify(notes));
+  check('알림에 영어 단어와 뜻이 함께 보임', notes?.length === 1 && /^[a-z]+$/i.test(notes[0][0]) && /[가-힣~]/.test(notes[0][1]) && !notes[0][1].includes('떠올려'), JSON.stringify(notes));
 
   await e.goto(url + '?word=143', 3000); // certain, 설정은 front: 'ko'
   const front = await e.evaluate(
     `(() => { const f = [...document.querySelectorAll('div')].filter((d) => getComputedStyle(d).borderTopLeftRadius === '24px').find((d) => Number(getComputedStyle(d).opacity) > 0.5); return f && f.innerText; })()`,
   );
-  check("알림 카드는 '한글 먼저'여도 영어 면부터", /certain/.test(front || '') && !/확실한/.test(front || ''), (front || '').replace(/\n/g, ' '));
+  check("알림 카드는 '먼저 보여줄 면' 설정을 따름(한글 먼저)", /확실한/.test(front || '') && !/certain/.test(front || ''), (front || '').replace(/\n/g, ' '));
 
   check('화면 오류 없음', e.errors.length === 0, e.errors.join(' | '));
 } finally {

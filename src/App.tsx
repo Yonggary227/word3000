@@ -13,6 +13,7 @@ import { StoreProvider, useStore } from '@/lib/store';
 import { useTheme } from '@/lib/theme';
 import Home from '@/screens/Home';
 import Search from '@/screens/Search';
+import Settings from '@/screens/Settings';
 import Study from '@/screens/Study';
 
 SplashScreen.preventAutoHideAsync();
@@ -22,6 +23,7 @@ function Screen() {
   // screenKey를 key로 써서, 같은 화면이라도 새로 열면 처음부터 다시 그린다
   if (route.name === 'study') return <Study key={screenKey} band={route.band} mode={route.mode} wordId={route.wordId} />;
   if (route.name === 'search') return <Search key={screenKey} />;
+  if (route.name === 'settings') return <Settings key={screenKey} />;
   return <Home key={screenKey} />;
 }
 

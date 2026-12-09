@@ -182,8 +182,6 @@ export default function Study({
   const chipBg = mode === 'band' ? t.band[band as Band] : t.accent;
   const chipText = mode === 'band' ? t.onBand : t.onAccent;
   const chipLabel = { band: `${band}k`, review: '복습', due: '오늘의 복습', hard: '어려운 단어', single: '알림 단어' }[mode];
-  // 알림 카드는 알림에서 이미 영어를 봤으니, 뜻을 떠올려 보도록 항상 영어 면부터 보여준다
-  const front = mode === 'single' ? 'en' : options.front;
   const cardHeight = Math.max(330, Math.min(height * 0.58, 440));
 
   return (
@@ -227,14 +225,14 @@ export default function Study({
                   {mode === 'hard' && (
                     <Text style={[styles.missMark, { color: t.muted }]}>{misses[current.id] ?? 0}번 헤맨 단어</Text>
                   )}
-                  {front === 'en' ? (
+                  {options.front === 'en' ? (
                     <EnglishFront word={current} done={done.has(current.id)} t={t} width={width} />
                   ) : (
                     <KoreanFront word={current} done={done.has(current.id)} t={t} width={width} />
                   )}
                 </Face>
                 <Face side="back" flip={flip} color={color} t={t} active={flipped}>
-                  {front === 'en' ? (
+                  {options.front === 'en' ? (
                     <EnglishBack word={current} t={t} width={width} />
                   ) : (
                     <KoreanBack word={current} t={t} width={width} />
