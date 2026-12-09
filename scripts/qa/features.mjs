@@ -304,7 +304,35 @@ try {
   await e.goto(url, 2500);
   homeNow = await e.text(400);
   check('하루를 건너뛰면 연속 기록이 끊김', homeNow.includes('오늘 0 / 10') && !homeNow.includes('일 연속'));
+  // 퀴즈·알림 구간: 구간을 열어보기만 해서는 안 바뀌고, 그 구간 카드에서 답하면 바뀐다. 설정에서 직접 고를 수도 있다.
+  await seed(e, { ...base, goal: 10 });
+  await e.goto(url, 2500);
+  await e.click('2k');
+  await sleep(600);
+  await e.click('← 목록');
+  await sleep(600);
+  check('2k를 열어보기만 하면 퀴즈·알림 구간은 그대로 1k', (await e.state()).lastBand === 1 && (await e.text(900)).includes('1k 단어 10문제'));
+  await e.click('2k');
+  await sleep(600);
+  await e.click('다시 볼게요');
+  await sleep(300);
+  await e.click('← 목록');
+  await sleep(600);
+  check('2k 카드에서 답하면 2k로 바뀜', (await e.state()).lastBand === 2 && (await e.text(900)).includes('2k 단어 10문제'));
+  await e.evaluate(`document.querySelector('[aria-label="설정"]').click()`);
+  await sleep(600);
+  check('설정에 퀴즈·알림 구간', (await e.text(900)).includes('퀴즈·알림 구간'));
+  await e.click('1k');
+  await sleep(300);
+  await e.click('← 처음');
+  await sleep(600);
+  check('설정에서 1k로 되돌림', (await e.state()).lastBand === 1 && (await e.text(900)).includes('1k 단어 10문제'));
+  await e.click('뜻 맞히기 퀴즈');
+  await sleep(700);
+  check('퀴즈가 1k로 시작', (await e.text(80)).includes('1k 퀴즈'));
   // 설정에서 하루 목표 바꾸기
+  await seed(e, { ...base, goal: 10, study: { day: t - 2, ids: [1], streak: 3, streakDay: t - 2, log: {} } });
+  await e.goto(url, 2500);
   await e.evaluate(`document.querySelector('[aria-label="설정"]').click()`);
   await sleep(600);
   await e.click('30');

@@ -52,10 +52,11 @@ export default function Study({
   const { back, replace } = useNav();
   const { done, misses, reviews, options, setDone, remember, addMiss, markStudied, setOption } = useStore();
 
-  // 구간 학습을 시작하면 그 구간을 '지금 공부 중인 구간'으로 기억한다
-  useEffect(() => {
-    if (mode === 'band' && bandProp) setOption('lastBand', bandProp);
-  }, [mode, bandProp, setOption]);
+  // 구간 카드에서 실제로 답하면 그 구간을 '지금 공부 중인 구간'(퀴즈·알림 구간)으로 기억한다.
+  // 열어보기만 해서는 바꾸지 않는다. 설정에서 직접 고를 수도 있다.
+  const keepBand = () => {
+    if (mode === 'band' && band && band !== options.lastBand) setOption('lastBand', band);
+  };
 
   const buildDeck = () => {
     if (mode === 'single') return wordId && WORD_BY_ID.has(wordId) ? [wordId] : [];
@@ -105,6 +106,7 @@ export default function Study({
   const know = () => {
     if (!current) return;
     markStudied(current.id);
+    keepBand();
     setDone(current.id, true);
     if (review) remember(current.id);
     if (mode === 'single') setSingleResult('know');
@@ -114,6 +116,7 @@ export default function Study({
   const again = () => {
     if (!current) return;
     markStudied(current.id);
+    keepBand();
     addMiss(current.id);
     if (mode === 'single') {
       // 한 장뿐이라 뒤에 끼워 넣으면 같은 카드가 바로 다시 나온다. 기록만 하고 결과 화면으로 간다.

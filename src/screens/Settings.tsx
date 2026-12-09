@@ -10,6 +10,7 @@ import { useNav } from '@/lib/nav';
 import { pushSupported } from '@/lib/push';
 import { GOALS, useStore, type Goal } from '@/lib/store';
 import { useTheme } from '@/lib/theme';
+import { BANDS, type Band } from '@/lib/words';
 
 // 홈 화면 오른쪽 위 톱니바퀴로 들어오는 설정 화면: 학습 설정과 백업
 export default function Settings() {
@@ -72,6 +73,13 @@ export default function Settings() {
                 { value: 'en', label: '영어' },
                 { value: 'ko', label: '한글 뜻' },
               ]}
+            />
+          </Row>
+          <Row t={t} label="퀴즈·알림 구간" hint="퀴즈와 단어 알림에 나올 단어">
+            <Seg
+              value={String(options.lastBand)}
+              onChange={(v) => setOption('lastBand', Number(v) as Band)}
+              items={BANDS.map(({ band }) => ({ value: String(band), label: `${band}k` }))}
             />
           </Row>
           {pushSupported() && (
