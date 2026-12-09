@@ -2,11 +2,12 @@
 // dist 안의 모든 파일을 오프라인 저장 목록으로 만든 sw.js를 쓰고, GitHub Pages용 파일을 더한다.
 import { createHash } from 'node:crypto';
 import { copyFileSync, readdirSync, readFileSync, statSync, writeFileSync } from 'node:fs';
-import { join, relative, sep } from 'node:path';
+import { join, relative, resolve, sep } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 const root = fileURLToPath(new URL('..', import.meta.url));
-const dist = join(root, 'dist');
+// W3000_DIST: 시험용으로 다른 폴더에 빌드할 때 (기본은 dist)
+const dist = resolve(root, process.env.W3000_DIST || 'dist');
 
 function walk(dir) {
   return readdirSync(dir).flatMap((name) => {

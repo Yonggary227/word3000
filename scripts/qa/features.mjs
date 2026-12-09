@@ -1,9 +1,12 @@
 // 기능 점검: 간격 복습, 설정 화면, 진도 백업(내보내기·불러오기), 알림(단어와 뜻)
 // 사용: node scripts/qa/serve.mjs 를 띄운 뒤 node scripts/qa/features.mjs [주소=http://localhost:5057/word3000/]
+import { readFileSync } from 'node:fs';
+
 import { decodeProgress, encodeProgress } from '../../src/lib/backup.ts';
 import { openEdge, sleep } from './edge.mjs';
 
 const url = process.argv[2] || 'http://localhost:5057/word3000/';
+const WORDS = JSON.parse(readFileSync(new URL('../../src/data/words.json', import.meta.url), 'utf8'));
 const origin = new URL(url).origin;
 const INTERVALS = [1, 3, 7, 30, 90]; // src/lib/store.tsx와 같아야 한다
 const today = () => Math.floor((Date.now() - new Date().getTimezoneOffset() * 60000) / 86400000);
@@ -236,6 +239,80 @@ try {
     `(() => { const f = [...document.querySelectorAll('div')].filter((d) => getComputedStyle(d).borderTopLeftRadius === '24px').find((d) => Number(getComputedStyle(d).opacity) > 0.5); return f && f.innerText; })()`,
   );
   check('카드 뒷면에 예문 단어 뜻', /He was accused of lying\./.test(back || '') && /lying\s+거짓말하는 것/.test(back || ''), (back || '').replace(/\n/g, ' ').slice(0, 90));
+
+  // 8) 하루 목표·연속 학습일, 뜻 맞히기 퀴즈
+  const base = { done: [], misses: {}, reviews: {}, scope: 'left', order: 'shuffle', front: 'en', lastBand: 1 };
+  const band1 = new Map(WORDS.filter((w) => w.band === 1).map((w) => [w.word, w]));
+  await seed(e, { ...base, goal: 10 });
+  await e.goto(url, 2500);
+  let homeNow = await e.text(400);
+  check('홈에 오늘 목표 (0 / 10, 10개 남음)', homeNow.includes('오늘 0 / 10') && homeNow.includes('10개 남음'), homeNow.slice(0, 70).replace(/\n/g, ' '));
+  await e.click('뜻 맞히기 퀴즈');
+  await sleep(700);
+  const wrongWords = [];
+  let quizOk = true;
+  for (let i = 0; i < 10; i++) {
+    const lines = (await e.text(600)).split('\n');
+    const at = lines.indexOf('1k 퀴즈');
+    const word = band1.get(lines[at + 1]);
+    const choices = lines.slice(at + 3, at + 7);
+    if (lines[at - 1] !== `${i + 1} / 10` || !word || choices.length !== 4 || !choices.includes(word.meaning) || new Set(choices).size !== 4) {
+      quizOk = false;
+      console.log('   퀴즈 화면이 이상함:', JSON.stringify(lines.slice(0, 10)));
+      break;
+    }
+    // 3번째·7번째 문제는 일부러 틀린다
+    const miss = i === 2 || i === 6;
+    const pickText = miss ? choices.find((c) => c !== word.meaning) : word.meaning;
+    await e.evaluate(`[...document.querySelectorAll('[role=button]')].find((b) => b.textContent === ${JSON.stringify(pickText)}).click()`);
+    if (miss) {
+      wrongWords.push(word);
+      await sleep(300);
+      await e.click(i === 9 ? '결과 보기' : '다음 문제');
+      await sleep(300);
+    } else await sleep(1000);
+  }
+  const resultText = await e.text(400);
+  st = await e.state();
+  check('퀴즈 10문제: 문제마다 단어와 서로 다른 보기 4개(정답 포함)', quizOk);
+  check('퀴즈 결과 8 / 10, 틀린 단어 2개 표시', quizOk && resultText.includes('8 / 10') && wrongWords.every((w) => resultText.includes(w.word)), resultText.slice(0, 60).replace(/\n/g, ' '));
+  check('틀린 단어만 헤맨 횟수 +1, 외운 단어는 그대로', quizOk && Object.keys(st.misses).length === 2 && wrongWords.every((w) => st.misses[w.id] === 1) && st.done.length === 0);
+  check('퀴즈로 푼 10개가 오늘 공부한 단어로, 목표 달성 1일째', st.study?.ids.length === 10 && st.study.streak === 1 && st.study.streakDay === t, JSON.stringify({ n: st.study?.ids.length, streak: st.study?.streak }));
+  await e.click('한 판 더');
+  await sleep(700);
+  check('한 판 더 → 새 퀴즈 1 / 10', (await e.text(60)).includes('1 / 10'));
+  await e.click('← 처음');
+  await sleep(600);
+  homeNow = await e.text(400);
+  check('홈에 목표 달성 · 1일 연속', homeNow.includes('오늘 10 / 10') && homeNow.includes('목표 달성 · 1일 연속'), homeNow.slice(0, 70).replace(/\n/g, ' '));
+
+  // 어제까지 3일 연속이었으면 오늘도 이어지고, 카드에서 답한 단어도 오늘 공부한 단어로 센다
+  await seed(e, { ...base, goal: 10, study: { day: t - 1, ids: [1, 2, 3, 4, 5, 6, 7, 8, 9, 10], streak: 3, streakDay: t - 1, log: {} } });
+  await e.goto(url, 2500);
+  check('어제까지 3일 연속 → "3일 연속 · 10개 남음"', (await e.text(400)).includes('3일 연속 · 10개 남음'));
+  await e.click('1k');
+  await sleep(600);
+  await e.click('외웠어요');
+  await sleep(300);
+  await e.click('다시 볼게요');
+  await sleep(300);
+  await e.click('← 목록');
+  await sleep(600);
+  check('카드에서 답한 2개가 오늘 공부한 단어로', (await e.text(400)).includes('오늘 2 / 10'));
+  // 하루를 건너뛰면 연속 기록이 끊긴다
+  await seed(e, { ...base, goal: 10, study: { day: t - 2, ids: [1], streak: 3, streakDay: t - 2, log: {} } });
+  await e.goto(url, 2500);
+  homeNow = await e.text(400);
+  check('하루를 건너뛰면 연속 기록이 끊김', homeNow.includes('오늘 0 / 10') && !homeNow.includes('일 연속'));
+  // 설정에서 하루 목표 바꾸기
+  await e.evaluate(`document.querySelector('[aria-label="설정"]').click()`);
+  await sleep(600);
+  await e.click('30');
+  await sleep(300);
+  check('설정에서 하루 목표를 30으로', (await e.state()).goal === 30);
+  await e.click('← 처음');
+  await sleep(600);
+  check('홈에 바뀐 목표 반영', (await e.text(400)).includes('오늘 0 / 30'));
 
   check('화면 오류 없음', e.errors.length === 0, e.errors.join(' | '));
 } finally {

@@ -11,6 +11,10 @@ const seed = JSON.stringify({
   scope: 'left',
   order: 'shuffle',
   front: 'en',
+  // 오늘 목표·연속 학습일·퀴즈 구간도 미리 그린 화면에 똑같이 나오는지 본다
+  goal: 10,
+  lastBand: 2,
+  study: { day: t, ids: [1, 2, 3], streak: 2, streakDay: t - 1, log: {} },
 });
 // 화면에 보이는 글자 조각들의 [글자, 실제 글자 위치(위·왼쪽)] — 테두리·여백이 아니라 글자 자체의 위치를 잰다
 const LINES = (root) => `(() => {

@@ -12,6 +12,7 @@ import { NavProvider, useNav } from '@/lib/nav';
 import { StoreProvider, useStore } from '@/lib/store';
 import { useTheme } from '@/lib/theme';
 import Home from '@/screens/Home';
+import Quiz from '@/screens/Quiz';
 import Search from '@/screens/Search';
 import Settings from '@/screens/Settings';
 import Study from '@/screens/Study';
@@ -24,6 +25,7 @@ function Screen() {
   if (route.name === 'study') return <Study key={screenKey} band={route.band} mode={route.mode} wordId={route.wordId} />;
   if (route.name === 'search') return <Search key={screenKey} filter={route.filter} />;
   if (route.name === 'settings') return <Settings key={screenKey} />;
+  if (route.name === 'quiz') return <Quiz key={screenKey} />;
   return <Home key={screenKey} />;
 }
 

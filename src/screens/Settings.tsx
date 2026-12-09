@@ -8,7 +8,7 @@ import { PushToggle } from '@/components/PushToggle';
 import { Seg } from '@/components/Seg';
 import { useNav } from '@/lib/nav';
 import { pushSupported } from '@/lib/push';
-import { useStore } from '@/lib/store';
+import { GOALS, useStore, type Goal } from '@/lib/store';
 import { useTheme } from '@/lib/theme';
 
 // 홈 화면 오른쪽 위 톱니바퀴로 들어오는 설정 화면: 학습 설정과 백업
@@ -37,6 +37,13 @@ export default function Settings() {
 
         <SectionTitle t={t}>학습 설정</SectionTitle>
         <Group t={t}>
+          <Row t={t} label="하루 목표" hint="하루에 공부할 단어 수">
+            <Seg
+              value={String(options.goal)}
+              onChange={(v) => setOption('goal', Number(v) as Goal)}
+              items={GOALS.map((g) => ({ value: String(g), label: String(g) }))}
+            />
+          </Row>
           <Row t={t} label="보여줄 단어">
             <Seg
               value={options.scope}

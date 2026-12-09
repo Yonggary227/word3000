@@ -1,6 +1,6 @@
 // 진도 백업: 진도 전체를 "단어3000:..." 한 줄 코드로 바꾸고, 그 코드를 다시 진도로 되돌린다.
 // 코드를 카카오톡·메모 등에 보관해 두면 휴대폰을 바꾸거나 앱을 지워도 되살릴 수 있다.
-import type { Options, Progress, Review } from './store';
+import type { Options, Progress, Review, Study } from './store';
 
 const PREFIX = '단어3000:';
 
@@ -58,5 +58,7 @@ export async function decodeProgress(code: string): Promise<DecodedBackup> {
     const r = v as Review;
     if (isId(Number(k)) && Number.isInteger(r?.due) && Number.isInteger(r?.step)) reviews[Number(k)] = { due: r.due, step: r.step };
   }
-  return { progress: { done, misses, reviews, options: (data.options ?? {}) as Options }, savedAt: Number(data.s) || 0 };
+  // options·study는 불러올 때 store가 다시 검사해서 잘못된 값은 기본값으로 바꾼다
+  const progress: Progress = { done, misses, reviews, options: (data.options ?? {}) as Options, study: data.study as Study | undefined };
+  return { progress, savedAt: Number(data.s) || 0 };
 }

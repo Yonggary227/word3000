@@ -4,7 +4,7 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 import { GearIcon } from '@/components/GearIcon';
 import { Group, Row, SectionTitle } from '@/components/List';
 import { useNav } from '@/lib/nav';
-import { HARD_MIN, today, useStore } from '@/lib/store';
+import { goalStatus, HARD_MIN, today, useStore } from '@/lib/store';
 import { fonts, useTheme } from '@/lib/theme';
 import { BANDS, WORDS } from '@/lib/words';
 
@@ -12,7 +12,8 @@ import { BANDS, WORDS } from '@/lib/words';
 // (scripts/qa/boot-match.mjs로 두 화면의 글자 위치가 같은지 확인할 수 있다)
 export default function Home() {
   const t = useTheme();
-  const { done, misses, reviews } = useStore();
+  const { done, misses, reviews, study, options } = useStore();
+  const goal = goalStatus(study, options.goal);
   const { push } = useNav();
   const hardCount = Object.values(misses).filter((n) => n >= HARD_MIN).length;
   const t0 = today();
@@ -37,6 +38,19 @@ export default function Home() {
           </Pressable>
         </View>
         <Text style={[styles.sub, { color: t.muted }]}>가장 자주 쓰이는 영어 단어 3,000개</Text>
+
+        {/* 오늘 목표: 카드에서 답하거나 퀴즈를 푼 단어 수 / 하루 목표, 그리고 연속으로 목표를 채운 날 수 */}
+        <View style={[styles.goal, { backgroundColor: t.surface, borderColor: t.line }]}>
+          <View style={styles.goalTop}>
+            <Text style={[styles.goalCount, { color: t.ink }]}>
+              오늘 {goal.count} / {options.goal}
+            </Text>
+            <Text style={[styles.goalNote, { color: goal.reached ? t.band[1] : t.muted }]}>{goal.note}</Text>
+          </View>
+          <View style={[styles.bar, { backgroundColor: t.line, marginTop: 10 }]}>
+            <View style={[styles.barFill, { width: `${goal.percent}%`, backgroundColor: goal.reached ? t.band[1] : t.accent }]} />
+          </View>
+        </View>
 
         <View style={{ gap: 10 }}>
           {BANDS.map(({ band, name }) => {
@@ -72,8 +86,9 @@ export default function Home() {
           })}
         </View>
 
-        <SectionTitle t={t}>복습</SectionTitle>
+        <SectionTitle t={t}>퀴즈와 복습</SectionTitle>
         <Group t={t}>
+          <Row t={t} label="뜻 맞히기 퀴즈" hint={`${options.lastBand}k 단어 10문제`} onPress={() => push({ name: 'quiz' })} />
           <Row
             t={t}
             label="오늘의 복습"
@@ -104,6 +119,10 @@ const styles = StyleSheet.create({
   title: { fontFamily: fonts.serif, fontSize: 40, lineHeight: 46, letterSpacing: -0.8 },
   gear: { width: 44, height: 44, borderWidth: 1, borderRadius: 12, alignItems: 'center', justifyContent: 'center' },
   sub: { fontSize: 14, lineHeight: 20, marginTop: 4, marginBottom: 24 },
+  goal: { borderWidth: 1, borderRadius: 18, paddingVertical: 14, paddingHorizontal: 16, marginBottom: 10 },
+  goalTop: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' },
+  goalCount: { fontSize: 16, lineHeight: 22, fontWeight: '700', fontVariant: ['tabular-nums'] },
+  goalNote: { fontSize: 13, lineHeight: 18, fontWeight: '600' },
   band: { flexDirection: 'row', alignItems: 'center', gap: 14, borderWidth: 1, borderRadius: 18, padding: 16 },
   k: { fontFamily: fonts.serif, fontSize: 28, lineHeight: 34, width: 48 },
   bandTop: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' },

@@ -6,7 +6,8 @@ import { extname, join, normalize } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { gzipSync } from 'node:zlib';
 
-const dist = fileURLToPath(new URL('../../dist', import.meta.url));
+// W3000_DIST: 시험용 빌드 폴더를 서비스할 때 (기본은 dist)
+const dist = process.env.W3000_DIST || fileURLToPath(new URL('../../dist', import.meta.url));
 const port = Number(process.argv[2] || 5057);
 const types = {
   '.html': 'text/html; charset=utf-8',

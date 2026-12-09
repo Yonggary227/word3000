@@ -65,6 +65,9 @@
       #boot .cog b { position: absolute; left: 3px; top: 3px; width: 16px; height: 16px; border-radius: 8px; background: var(--ink); }
       #boot .cog u { position: absolute; left: 7.5px; top: 7.5px; width: 7px; height: 7px; border-radius: 3.5px; background: var(--surface); }
       #boot .sub { font-size: 14px; line-height: 20px; color: var(--muted); margin: 4px 0 24px; }
+      #boot .goal { border: 1px solid var(--line); border-radius: 18px; padding: 14px 16px; margin-bottom: 10px; background: var(--surface); }
+      #boot .gcount { font-size: 16px; line-height: 22px; font-weight: 700; font-variant-numeric: tabular-nums; }
+      #boot .gnote { font-size: 13px; line-height: 18px; font-weight: 600; color: var(--muted); }
       #boot .bands { display: flex; flex-direction: column; gap: 10px; }
       #boot .band { display: flex; align-items: center; gap: 14px; border: 1px solid var(--line); border-radius: 18px; padding: 16px; background: var(--surface); }
       #boot .k { font-size: 28px; line-height: 34px; width: 48px; flex: none; }
@@ -106,13 +109,16 @@
       <div class="wrap">
         <div class="head"><h1 class="title serif">단어 3000</h1><span class="gear"><span class="cog"><i style="transform: rotate(0deg)"></i><i style="transform: rotate(45deg)"></i><i style="transform: rotate(90deg)"></i><i style="transform: rotate(135deg)"></i><b></b><u></u></span></span></div>
         <p class="sub">가장 자주 쓰이는 영어 단어 3,000개</p>
+        <div class="goal"><div class="top"><span class="gcount" data-goal="count">오늘 0 / 20</span><span class="gnote" data-goal="note">20개 남음</span></div><div class="bar"><i data-goal="bar" style="background: var(--accent)"></i></div></div>
         <div class="bands">
           <div class="band"><span class="k serif" style="color: var(--b1)">1k</span><div class="grow"><div class="top"><span class="name">기초</span><span class="prog" data-prog="1">0 / 1,000</span></div><div class="bar"><i data-bar="1" style="background: var(--b1)"></i></div></div></div>
           <div class="band"><span class="k serif" style="color: var(--b2)">2k</span><div class="grow"><div class="top"><span class="name">초급</span><span class="prog" data-prog="2">0 / 1,000</span></div><div class="bar"><i data-bar="2" style="background: var(--b2)"></i></div></div></div>
           <div class="band"><span class="k serif" style="color: var(--b3)">3k</span><div class="grow"><div class="top"><span class="name">초중급</span><span class="prog" data-prog="3">0 / 1,000</span></div><div class="bar"><i data-bar="3" style="background: var(--b3)"></i></div></div></div>
         </div>
-        <p class="section">복습</p>
+        <p class="section">퀴즈와 복습</p>
         <div class="group">
+          <div class="row"><span class="label">뜻 맞히기 퀴즈<span class="hint" data-quiz>1k 단어 10문제</span></span><span class="chev">›</span></div>
+          <div class="sep"></div>
           <div class="row"><span class="label">오늘의 복습<span class="hint">외운 단어를 잊을 때쯤 다시 보기</span></span><span class="count" data-count="due">0개</span><span class="chev">›</span></div>
           <div class="sep"></div>
           <div class="row"><span class="label">외운 단어 전체</span><span class="count" data-count="done">0개</span><span class="chev">›</span></div>
@@ -147,6 +153,22 @@
         var todayNo = Math.floor((Date.now() - new Date().getTimezoneOffset() * 60000) / 86400000);
         var due = done.filter(function (id) { return reviews[id] && reviews[id].due <= todayNo; }).length;
         document.querySelector('[data-count="due"]').textContent = due.toLocaleString() + '개';
+        // 오늘 목표와 연속 학습일 (src/lib/store.tsx의 goalStatus와 같은 계산)
+        var goal = [10, 20, 30, 50].indexOf(st.goal) >= 0 ? st.goal : 20;
+        var study = st.study || {};
+        var count = study.day === todayNo && study.ids ? study.ids.length : 0;
+        var streak = study.streakDay >= todayNo - 1 ? study.streak || 0 : 0;
+        var reached = count >= goal;
+        var left = Math.max(0, goal - count);
+        var note = reached ? '목표 달성 · ' + streak + '일 연속' : streak > 0 ? streak + '일 연속 · ' + left + '개 남음' : left + '개 남음';
+        document.querySelector('[data-goal="count"]').textContent = '오늘 ' + count + ' / ' + goal;
+        var noteEl = document.querySelector('[data-goal="note"]');
+        noteEl.textContent = note;
+        if (reached) noteEl.style.color = 'var(--b1)';
+        var barEl = document.querySelector('[data-goal="bar"]');
+        barEl.style.width = Math.min(100, Math.round((count / goal) * 100)) + '%';
+        if (reached) barEl.style.background = 'var(--b1)';
+        document.querySelector('[data-quiz]').textContent = (st.lastBand === 2 || st.lastBand === 3 ? st.lastBand : 1) + 'k 단어 10문제';
       })();
     </script>
   </body>

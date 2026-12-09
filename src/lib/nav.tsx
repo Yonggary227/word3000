@@ -11,7 +11,8 @@ export type Route =
   | { name: 'study'; band?: Band; mode?: 'band' | 'review' | 'due' | 'hard' | 'single'; wordId?: number }
   // filter: 처음에 골라 둘 필터 (복습 카드에서 '목록으로 보기'로 올 때)
   | { name: 'search'; filter?: 'due' | 'done' | 'hard' }
-  | { name: 'settings' };
+  | { name: 'settings' }
+  | { name: 'quiz' };
 
 const isWordId = (id: unknown): id is number => Number.isInteger(id) && (id as number) >= 1 && (id as number) <= 3000;
 

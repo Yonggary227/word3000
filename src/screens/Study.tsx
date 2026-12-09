@@ -1,4 +1,3 @@
-import * as Speech from 'expo-speech';
 import { useEffect, useRef, useState, type ReactNode } from 'react';
 import {
   Animated,
@@ -16,6 +15,7 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 
 import { fitFontSize } from '@/lib/fit';
 import { useNav } from '@/lib/nav';
+import { speak, stopSpeaking } from '@/lib/speak';
 import { HARD_MIN, INTERVALS, today, useStore } from '@/lib/store';
 import { fonts, useTheme, type Theme } from '@/lib/theme';
 import { WORD_BY_ID, WORDS, type Band, type Gloss, type Sense, type Word } from '@/lib/words';
@@ -28,11 +28,6 @@ function shuffle<T>(a: T[]): T[] {
     [a[i], a[j]] = [a[j], a[i]];
   }
   return a;
-}
-
-function speak(text: string) {
-  Speech.stop();
-  Speech.speak(text, { language: 'en-US', rate: 0.9 });
 }
 
 // review: 외운 단어 전체, due: 오늘 다시 볼 날이 된 외운 단어(간격 복습), single: 단어 알림을 눌러 연 그 단어 한 장
@@ -55,7 +50,7 @@ export default function Study({
   const review = mode === 'review' || mode === 'due';
   const band: Band | 0 = mode === 'band' ? (bandProp ?? 1) : 0;
   const { back, replace } = useNav();
-  const { done, misses, reviews, options, setDone, remember, addMiss, setOption } = useStore();
+  const { done, misses, reviews, options, setDone, remember, addMiss, markStudied, setOption } = useStore();
 
   // 구간 학습을 시작하면 그 구간을 '지금 공부 중인 구간'으로 기억한다
   useEffect(() => {
@@ -88,7 +83,7 @@ export default function Study({
   const flip = useRef(new Animated.Value(0)).current;
   const drag = useRef(new Animated.Value(0)).current;
 
-  useEffect(() => () => void Speech.stop(), []);
+  useEffect(() => stopSpeaking, []);
 
   const current = pos < deck.length ? WORD_BY_ID.get(deck[pos]) : undefined;
 
@@ -109,6 +104,7 @@ export default function Study({
 
   const know = () => {
     if (!current) return;
+    markStudied(current.id);
     setDone(current.id, true);
     if (review) remember(current.id);
     if (mode === 'single') setSingleResult('know');
@@ -117,6 +113,7 @@ export default function Study({
 
   const again = () => {
     if (!current) return;
+    markStudied(current.id);
     addMiss(current.id);
     if (mode === 'single') {
       // 한 장뿐이라 뒤에 끼워 넣으면 같은 카드가 바로 다시 나온다. 기록만 하고 결과 화면으로 간다.
