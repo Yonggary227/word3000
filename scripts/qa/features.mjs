@@ -69,6 +69,36 @@ try {
   check('잊은 1개는 외운 단어에서 빠지고 헤맨 횟수 +1', removed.length === 1 && st.misses[removed[0]] === 1 && !st.reviews[removed[0]]);
   check('아직 날이 안 된 단어(3)는 그대로', st.reviews[3]?.due === t + 5);
 
+  // 2-1) 복습 3종은 카드 아래 '목록으로 보기'로 같은 단어들을 목록으로 볼 수 있다
+  await seed(e, {
+    done: [1, 2, 3, 4],
+    misses: { 5: 7, 40: 6, 9: 2 },
+    reviews: { 1: { due: t, step: 0 }, 2: { due: t - 1, step: 0 }, 3: { due: t + 5, step: 0 }, 4: { due: t + 2, step: 1 } },
+    scope: 'left',
+    order: 'shuffle',
+    front: 'en',
+  });
+  for (const [row, count, mustHave] of [
+    ['오늘의 복습', '2개', 'able'],
+    ['외운 단어 전체', '4개', 'above'],
+    ['어려운 단어 복습', '2개', '헤맨 7번'],
+  ]) {
+    await e.goto(url, 2500);
+    await e.click(row);
+    await sleep(600);
+    const clicked = await e.click('목록으로 보기');
+    await sleep(700);
+    const listText = await e.text(600);
+    check(`${row} → 목록으로 보기 (${count})`, clicked === 'ok' && listText.startsWith('← 처음\n' + count) && listText.includes(mustHave), listText.slice(0, 40).replace(/\n/g, ' '));
+  }
+  await e.click('← 처음');
+  await sleep(600);
+  check('목록에서 ← 처음을 누르면 홈으로', (await e.text(200)).includes('가장 자주 쓰이는'));
+  await e.goto(url, 2500);
+  await e.click('1k');
+  await sleep(600);
+  check("구간 학습 카드에는 '목록으로 보기'가 없음", (await e.click('목록으로 보기')).startsWith('no button'));
+
   // 3) 설정 화면: 홈에는 학습 설정·백업이 없고, 톱니바퀴를 누르면 설정 화면에 있다. 바꾼 설정은 저장된다.
   await e.goto(url, 2500);
   const homeText = await e.text(2000);
@@ -163,6 +193,49 @@ try {
     `(() => { const f = [...document.querySelectorAll('div')].filter((d) => getComputedStyle(d).borderTopLeftRadius === '24px').find((d) => Number(getComputedStyle(d).opacity) > 0.5); return f && f.innerText; })()`,
   );
   check("알림 카드는 '먼저 보여줄 면' 설정을 따름(한글 먼저)", /확실한/.test(front || '') && !/certain/.test(front || ''), (front || '').replace(/\n/g, ' '));
+
+  // 6-1) 알림을 누르면 앱이 어떤 상태든 그 단어 카드가 뜬다
+  // (가) 앱이 홈 화면으로 켜져 있을 때: 서비스 워커 안에서 알림 누르기를 흉내 낸다
+  await e.goto(url, 5000);
+  await e.page.send('ServiceWorker.deliverPushMessage', { origin, registrationId: regId, data: '' });
+  await sleep(800);
+  const clickedNote = await e.evaluateInWorker(
+    `(async () => { const [n] = await self.registration.getNotifications(); if (!n) return { error: 'no notification' }; self.dispatchEvent(new NotificationEvent('notificationclick', { notification: n })); return { word: n.title, id: n.data.id }; })()`,
+  );
+  await sleep(1500);
+  const afterClick = await e.text(120);
+  check(
+    '앱이 켜져 있을 때 알림을 누르면 그 단어 카드',
+    !!clickedNote.word && afterClick.includes('알림 단어') && (await e.state()) && /1 \/ 1/.test(afterClick),
+    JSON.stringify(clickedNote) + ' → ' + afterClick.replace(/\n/g, ' ').slice(0, 50),
+  );
+  await e.evaluate('history.back()');
+  await sleep(600);
+  check('알림 카드에서 뒤로 가면 홈', (await e.text(200)).includes('가장 자주 쓰이는'));
+  // (나) 앱이 주소 없이 새로 열릴 때(아이폰이 시작 화면으로 여는 경우): 남겨 둔 메모로 그 카드를 연다
+  const memo = (id, at) => `caches.open('word3000-state').then((c) => c.put('/word3000/__open', new Response(JSON.stringify({ id: ${id}, at: ${at} }))))`;
+  await e.evaluate(memo(2001, 'Date.now()'));
+  await e.goto(url, 3500);
+  check('메모가 있으면 새로 열 때 그 단어 카드', /알림 단어[\s\S]*abandon/.test(await e.text(120)));
+  // (다) 뒤에 있던 앱이 앞으로 나올 때
+  await e.goto(url, 3000);
+  await e.evaluate(memo(2003, 'Date.now()'));
+  await e.evaluate(`window.dispatchEvent(new Event('focus'))`);
+  await sleep(900);
+  check('앱이 앞으로 나올 때 메모가 있으면 그 단어 카드', /알림 단어[\s\S]*abroad/.test(await e.text(120)));
+  // (라) 오래된 메모(3분 넘음)는 무시하고 홈을 보여준다
+  await e.evaluate(memo(2001, 'Date.now() - 10 * 60 * 1000'));
+  await e.goto(url, 3000);
+  check('오래된 메모는 무시', (await e.text(200)).includes('가장 자주 쓰이는'));
+
+  // 7) 예문 속 낯선 단어의 뜻: accuse 카드 뒷면에 'lying 거짓말하는 것'이 보인다
+  await e.goto(url + '?word=1006', 3000);
+  await e.evaluate(`[...document.querySelectorAll('div')].find((d) => d.getAttribute('aria-label') === '카드 뒤집기').click()`);
+  await sleep(700);
+  const back = await e.evaluate(
+    `(() => { const f = [...document.querySelectorAll('div')].filter((d) => getComputedStyle(d).borderTopLeftRadius === '24px').find((d) => Number(getComputedStyle(d).opacity) > 0.5); return f && f.innerText; })()`,
+  );
+  check('카드 뒷면에 예문 단어 뜻', /He was accused of lying\./.test(back || '') && /lying\s+거짓말하는 것/.test(back || ''), (back || '').replace(/\n/g, ' ').slice(0, 90));
 
   check('화면 오류 없음', e.errors.length === 0, e.errors.join(' | '));
 } finally {

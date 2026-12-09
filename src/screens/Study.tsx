@@ -18,7 +18,7 @@ import { fitFontSize } from '@/lib/fit';
 import { useNav } from '@/lib/nav';
 import { HARD_MIN, INTERVALS, today, useStore } from '@/lib/store';
 import { fonts, useTheme, type Theme } from '@/lib/theme';
-import { WORD_BY_ID, WORDS, type Band, type Sense, type Word } from '@/lib/words';
+import { WORD_BY_ID, WORDS, type Band, type Gloss, type Sense, type Word } from '@/lib/words';
 
 const NO_LIGATURES: TextStyle['fontVariant'] = ['no-common-ligatures', 'no-discretionary-ligatures'];
 
@@ -181,8 +181,10 @@ export default function Study({
     mode === 'band' ? t.band[band as Band] : mode !== 'review' && current ? t.band[current.band] : t.accent;
   const chipBg = mode === 'band' ? t.band[band as Band] : t.accent;
   const chipText = mode === 'band' ? t.onBand : t.onAccent;
+  // 복습 3종(오늘의 복습·외운 단어 전체·어려운 단어)은 같은 단어들을 목록으로도 볼 수 있다
+  const listFilter = ({ due: 'due', review: 'done', hard: 'hard' } as const)[mode as 'due' | 'review' | 'hard'];
   const chipLabel = { band: `${band}k`, review: '복습', due: '오늘의 복습', hard: '어려운 단어', single: '알림 단어' }[mode];
-  const cardHeight = Math.max(330, Math.min(height * 0.58, 440));
+  const cardHeight = cardHeightFor(height);
 
   return (
     <SafeAreaView style={{ flex: 1, backgroundColor: t.bg }}>
@@ -281,6 +283,11 @@ export default function Study({
               <Pressable onPress={prev} hitSlop={8} accessibilityRole="button" disabled={!hist.length}>
                 <Text style={[styles.navText, { color: t.muted, opacity: hist.length ? 1 : 0.4 }]}>이전 카드</Text>
               </Pressable>
+              {listFilter && (
+                <Pressable onPress={() => replace({ name: 'search', filter: listFilter })} hitSlop={8} accessibilityRole="button">
+                  <Text style={[styles.navText, { color: t.muted }]}>목록으로 보기</Text>
+                </Pressable>
+              )}
               <Pressable onPress={skip} hitSlop={8} accessibilityRole="button">
                 <Text style={[styles.navText, { color: t.muted }]}>건너뛰기</Text>
               </Pressable>
@@ -376,6 +383,41 @@ function DoneMark({ t }: { t: Theme }) {
 }
 
 type CardProps = { word: Word; t: Theme; width: number };
+const cardHeightFor = (height: number) => Math.max(330, Math.min(height * 0.58, 440));
+
+// 카드 뒷면 내용이 카드보다 길면(뜻 3개에 단어 뜻까지 붙은 경우 등) 잘리지 않게 전체를 조금 줄여서 맞춘다
+function FitBox({ children }: { children: ReactNode }) {
+  const { height } = useWindowDimensions();
+  // 카드 높이에서 위아래 여백(28×2)과 테두리(1×2)를 뺀 만큼이 내용이 쓸 수 있는 높이
+  const max = cardHeightFor(height) - 58;
+  const [scale, setScale] = useState(1);
+  return (
+    <View
+      style={[styles.fitBox, { transform: [{ scale }] }]}
+      onLayout={(e) => {
+        const h = e.nativeEvent.layout.height;
+        setScale(h > max ? max / h : 1);
+      }}
+    >
+      {children}
+    </View>
+  );
+}
+
+// 예문 속 낯선 단어의 뜻: "lying 거짓말하는 것 · seat 자리"
+function Glosses({ list, t, center }: { list?: Gloss[]; t: Theme; center?: boolean }) {
+  if (!list?.length) return null;
+  return (
+    <Text style={[styles.gloss, { color: t.muted }, center && styles.glossCenter]}>
+      {list.map(([en, ko], i) => (
+        <Text key={i}>
+          {i > 0 && '  ·  '}
+          <Text style={[styles.glossEn, { color: t.ink }]}>{en}</Text> {ko}
+        </Text>
+      ))}
+    </Text>
+  );
+}
 const wordSize = (width: number) => Math.min(64, Math.max(40, width * 0.13));
 // 카드 안에서 글자가 쓸 수 있는 너비: 화면(최대 480) - 바깥 여백 18×2 - 테두리 1×2 - 카드 안 여백 22×2
 const cardTextWidth = (width: number) => Math.min(width, 480) - 82;
@@ -435,6 +477,7 @@ function Senses({ senses, t }: { senses: Sense[]; t: Theme }) {
             </Text>
           </Pressable>
           <Text style={[styles.senseKo, { color: t.muted }]}>{s.exampleKo}</Text>
+          <Glosses list={s.glosses} t={t} />
         </View>
       ))}
     </View>
@@ -444,22 +487,23 @@ function Senses({ senses, t }: { senses: Sense[]; t: Theme }) {
 function EnglishBack({ word, t, width }: CardProps) {
   if (word.senses) {
     return (
-      <>
+      <FitBox>
         <Text style={[styles.wSmall, { color: t.muted }]}>{word.word}</Text>
         <Senses senses={word.senses} t={t} />
-      </>
+      </FitBox>
     );
   }
   return (
-    <>
+    <FitBox>
       <Text style={[styles.wSmall, { color: t.muted }]}>{word.word}</Text>
       <Text style={[styles.mean, { color: t.ink, fontSize: meanSize(width), lineHeight: meanSize(width) * 1.35 }]}>
         {word.meaning}
       </Text>
       <Text style={[styles.ex, { color: t.ink }]}>{word.example}</Text>
       <Text style={[styles.exKo, { color: t.muted }]}>{word.exampleKo}</Text>
+      <Glosses list={word.glosses} t={t} center />
       <SayButton label="예문 듣기" text={word.example} t={t} />
-    </>
+    </FitBox>
   );
 }
 
@@ -469,7 +513,7 @@ function KoreanBack({ word, t, width }: CardProps) {
   const small = bigWordSize(word.word, 34, cardTextWidth(width) - 30);
   if (word.senses) {
     return (
-      <>
+      <FitBox>
         <Pressable onPress={() => speak(word.word)} accessibilityRole="button" accessibilityLabel="발음 듣기" hitSlop={6}>
           <Text
             style={[styles.word, { color: t.ink, fontSize: small, lineHeight: small * 1.3 }]}
@@ -481,12 +525,12 @@ function KoreanBack({ word, t, width }: CardProps) {
           </Text>
         </Pressable>
         <Senses senses={word.senses} t={t} />
-      </>
+      </FitBox>
     );
   }
   const size = bigWordSize(word.word, Math.min(54, Math.max(36, width * 0.11)), cardTextWidth(width));
   return (
-    <>
+    <FitBox>
       <Text
         style={[styles.word, { color: t.ink, fontSize: size, lineHeight: size * 1.35 }]}
         numberOfLines={1}
@@ -500,8 +544,9 @@ function KoreanBack({ word, t, width }: CardProps) {
       </Text>
       <Text style={[styles.ex, { color: t.ink }]}>{word.example}</Text>
       <Text style={[styles.exKo, { color: t.muted }]}>{word.exampleKo}</Text>
+      <Glosses list={word.glosses} t={t} center />
       <SayButton label="발음 듣기" text={word.word} t={t} />
-    </>
+    </FitBox>
   );
 }
 
@@ -665,5 +710,9 @@ const styles = StyleSheet.create({
   senseEx: { fontFamily: fonts.serifSemi, fontSize: 17, lineHeight: 24, marginTop: 4, fontVariant: NO_LIGATURES },
   senseSay: { fontSize: 13 },
   senseKo: { fontSize: 13, lineHeight: 19, marginTop: 2 },
+  fitBox: { alignSelf: 'stretch', alignItems: 'center' },
+  gloss: { fontSize: 12, lineHeight: 17, marginTop: 3 },
+  glossCenter: { textAlign: 'center', maxWidth: 320, marginTop: 6 },
+  glossEn: { fontWeight: '700' },
   resultWord: { fontFamily: fonts.serif, fontSize: 40, lineHeight: 54, marginTop: 6, fontVariant: NO_LIGATURES },
 });

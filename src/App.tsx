@@ -22,7 +22,7 @@ function Screen() {
   const { route, screenKey } = useNav();
   // screenKey를 key로 써서, 같은 화면이라도 새로 열면 처음부터 다시 그린다
   if (route.name === 'study') return <Study key={screenKey} band={route.band} mode={route.mode} wordId={route.wordId} />;
-  if (route.name === 'search') return <Search key={screenKey} />;
+  if (route.name === 'search') return <Search key={screenKey} filter={route.filter} />;
   if (route.name === 'settings') return <Settings key={screenKey} />;
   return <Home key={screenKey} />;
 }

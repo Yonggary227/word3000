@@ -32,7 +32,8 @@
     "qa:serve": "node scripts/qa/serve.mjs",
     "qa:features": "node scripts/qa/features.mjs",
     "qa:boot": "node scripts/qa/boot-match.mjs",
-    "qa:shot": "node scripts/qa/shot.mjs"
+    "qa:shot": "node scripts/qa/shot.mjs",
+    "qa:cards": "node scripts/qa/cards.mjs"
   },
   "private": true
 }

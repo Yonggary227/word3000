@@ -1,41 +1,54 @@
-import { memo, useMemo, useState } from 'react';
+import { memo, useEffect, useMemo, useRef, useState, type ComponentRef } from 'react';
 import { FlatList, Pressable, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
 import { SafeAreaView, useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { useNav } from '@/lib/nav';
-import { HARD_MIN, useStore } from '@/lib/store';
+import { HARD_MIN, today, useStore } from '@/lib/store';
 import { useTheme, type Theme } from '@/lib/theme';
 import { WORDS, type Word } from '@/lib/words';
 
-type Filter = 'all' | '1' | '2' | '3' | 'done' | 'hard';
+type Filter = 'all' | '1' | '2' | '3' | 'due' | 'done' | 'hard';
 
 const FILTERS: { value: Filter; label: string }[] = [
   { value: 'all', label: '전체' },
   { value: '1', label: '1k' },
   { value: '2', label: '2k' },
   { value: '3', label: '3k' },
+  { value: 'due', label: '오늘 복습' },
   { value: 'done', label: '외운 것' },
   { value: 'hard', label: '많이 헤맨 것' },
 ];
 
-export default function Search() {
+export default function Search({ filter: initialFilter }: { filter?: Filter }) {
   const t = useTheme();
-  const { done, misses, setDone } = useStore();
+  const { done, misses, reviews, setDone } = useStore();
   const { back } = useNav();
   const [query, setQuery] = useState('');
-  const [filter, setFilter] = useState<Filter>('all');
+  const [filter, setFilter] = useState<Filter>(initialFilter ?? 'all');
   const insets = useSafeAreaInsets();
+
+  // 미리 고른 필터(오늘 복습·외운 것·많이 헤맨 것)는 필터 줄의 오른쪽 끝에 있어서, 보이도록 끝까지 밀어 둔다
+  const filterRow = useRef<ComponentRef<typeof ScrollView>>(null);
+  useEffect(() => {
+    if (initialFilter) setTimeout(() => filterRow.current?.scrollToEnd({ animated: false }), 0);
+  }, [initialFilter]);
 
   const results = useMemo(() => {
     const q = query.trim().toLowerCase();
+    const t0 = today();
+    const match: Record<Filter, (w: Word) => boolean> = {
+      all: () => true,
+      1: (w) => w.band === 1,
+      2: (w) => w.band === 2,
+      3: (w) => w.band === 3,
+      // 오늘의 복습과 같은 기준: 외운 단어 중 다시 볼 날이 된 것
+      due: (w) => done.has(w.id) && (reviews[w.id]?.due ?? 0) <= t0,
+      done: (w) => done.has(w.id),
+      hard: (w) => (misses[w.id] ?? 0) >= HARD_MIN,
+    };
     const r = WORDS.filter(
       (w) =>
-        (filter === 'all' ||
-          (filter === 'done'
-            ? done.has(w.id)
-            : filter === 'hard'
-              ? (misses[w.id] ?? 0) >= HARD_MIN
-              : w.band === Number(filter))) &&
+        match[filter](w) &&
         (!q || w.word.toLowerCase().includes(q) || w.meaning.includes(q)),
     );
     // 영어 앞글자가 일치하는 단어를 먼저 보여준다 (sort는 같은 그룹 안의 기존 순서를 유지한다)
@@ -43,7 +56,7 @@ export default function Search() {
     // '많이 헤맨 것'은 많이 헤맨 순서로
     else if (filter === 'hard') r.sort((a, b) => (misses[b.id] ?? 0) - (misses[a.id] ?? 0));
     return r;
-  }, [query, filter, done, misses]);
+  }, [query, filter, done, misses, reviews]);
 
   return (
     <SafeAreaView style={{ flex: 1, backgroundColor: t.bg }} edges={['top', 'left', 'right']}>
@@ -75,6 +88,7 @@ export default function Search() {
 
         {/* 필터는 한 줄로 두고, 넘치면 옆으로 밀어서 본다 */}
         <ScrollView
+          ref={filterRow}
           horizontal
           showsHorizontalScrollIndicator={false}
           style={styles.filterScroll}

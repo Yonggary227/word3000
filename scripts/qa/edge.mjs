@@ -67,6 +67,18 @@ export async function openEdge({ width = 390, height = 844 } = {}) {
     (await page.send('Runtime.evaluate', { expression: expr, awaitPromise: true, returnByValue: true })).result?.result?.value;
 
   return {
+    // 서비스 워커 안에서 코드를 실행한다 (알림 누르기 흉내 등). 서비스 워커가 깨어 있을 때만 된다.
+    evaluateInWorker: async (expr) => {
+      const list = await (await fetch(`http://127.0.0.1:${port}/json`)).json();
+      const target = list.find((x) => x.type === 'service_worker');
+      if (!target) return { error: 'no service worker target' };
+      const sock = new WebSocket(target.webSocketDebuggerUrl);
+      await new Promise((r) => (sock.onopen = r));
+      const sw = client(sock);
+      const res = await sw.send('Runtime.evaluate', { expression: expr, awaitPromise: true, returnByValue: true });
+      sock.close();
+      return res.result?.result?.value ?? { error: JSON.stringify(res.result?.exceptionDetails ?? res).slice(0, 300) };
+    },
     browser,
     page,
     dialogs,

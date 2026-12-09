@@ -88,15 +88,27 @@ async function showWord() {
   });
 }
 
-// 알림을 누르면 그 단어 카드를 연다
+// 알림을 누르면 그 단어 카드를 연다.
+// 아이폰은 이미 켜져 있는 앱을 다른 주소로 옮기라는 명령(navigate)을 따르지 않고 앱만 앞으로 꺼내기도 해서,
+// 주소에 기대지 않는다: "이 단어를 열어 줘"라는 메모(__open)를 남기고, 켜져 있는 앱에는 직접 알려 준다.
+// 앱(src/lib/nav.tsx)은 켜질 때·앞으로 나올 때·알림을 받을 때 메모를 확인해 그 단어 카드를 연다.
 self.addEventListener('notificationclick', (event) => {
   event.notification.close();
-  const url = BASE + '?word=' + event.notification.data.id;
+  const id = event.notification.data.id;
   event.waitUntil(
-    self.clients.matchAll({ type: 'window', includeUncontrolled: true }).then((list) => {
-      const open = list.find((c) => new URL(c.url).pathname.startsWith(BASE));
-      if (open) return open.navigate(url).then((c) => (c || open).focus());
-      return self.clients.openWindow(url);
-    }),
+    (async () => {
+      const cache = await caches.open('word3000-state');
+      await cache.put(BASE + '__open', new Response(JSON.stringify({ id, at: Date.now() })));
+      const list = await self.clients.matchAll({ type: 'window', includeUncontrolled: true });
+      const open = list.filter((c) => new URL(c.url).pathname.startsWith(BASE));
+      open.forEach((c) => c.postMessage({ type: 'open-word', id }));
+      if (open.length) {
+        try {
+          await open[0].focus();
+        } catch (e) {}
+        return;
+      }
+      await self.clients.openWindow(BASE + '?word=' + id);
+    })(),
   );
 });
