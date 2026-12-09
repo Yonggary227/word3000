@@ -1,0 +1,176 @@
+<!doctype html>
+<html lang="ko">
+  <head>
+    <meta charset="utf-8" />
+    <meta httpEquiv="X-UA-Compatible" content="IE=edge" />
+    <meta name="viewport" content="width=device-width, initial-scale=1, shrink-to-fit=no, viewport-fit=cover" />
+    <title>단어 3000</title>
+    <!-- 홈 화면에 추가했을 때 앱처럼 보이게 하는 설정 (주소는 GitHub Pages의 /word3000 기준) -->
+    <link rel="manifest" href="/word3000/manifest.json" />
+    <link rel="apple-touch-icon" href="/word3000/apple-touch-icon.png" />
+    <meta name="apple-mobile-web-app-capable" content="yes" />
+    <meta name="mobile-web-app-capable" content="yes" />
+    <meta name="apple-mobile-web-app-title" content="단어 3000" />
+    <meta name="apple-mobile-web-app-status-bar-style" content="default" />
+    <meta name="theme-color" content="#E6EBF1" media="(prefers-color-scheme: light)" />
+    <meta name="theme-color" content="#10161F" media="(prefers-color-scheme: dark)" />
+    <!-- The `react-native-web` recommended style reset: https://necolas.github.io/react-native-web/docs/setup/#root-element -->
+    <style id="expo-reset">
+      /* These styles make the body full-height */
+      html,
+      body {
+        height: 100%;
+      }
+      /* These styles disable body scrolling if you are using <ScrollView> */
+      body {
+        overflow: hidden;
+        background-color: #E6EBF1;
+      }
+      @media (prefers-color-scheme: dark) {
+        body {
+          background-color: #10161F;
+        }
+      }
+      /* These styles make the root element full-height */
+      #root {
+        display: flex;
+        height: 100%;
+        flex: 1;
+      }
+
+      /* 앱 코드를 읽는 동안 보여줄 "미리 그린 첫 화면" (src/screens/Home.tsx와 같은 모양) */
+      #boot {
+        --bg: #E6EBF1; --surface: #FFFFFF; --ink: #18263F; --muted: #66748A; --line: #D3DAE4;
+        --b1: #2F8A63; --b2: #C2821A; --b3: #BF4B3A; --accent: #18263F; --onaccent: #FFFFFF;
+        position: fixed; inset: 0; z-index: 10; overflow: hidden; background: var(--bg); color: var(--ink);
+        font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+        padding: env(safe-area-inset-top) env(safe-area-inset-right) 0 env(safe-area-inset-left);
+        -webkit-text-size-adjust: 100%;
+      }
+      @media (prefers-color-scheme: dark) {
+        #boot {
+          --bg: #10161F; --surface: #1A2330; --ink: #E7ECF3; --muted: #93A0B3; --line: #2A3544;
+          --b1: #5BC497; --b2: #E2A94A; --b3: #E5786A; --accent: #E7ECF3; --onaccent: #10161F;
+        }
+      }
+      #boot * { box-sizing: border-box; margin: 0; }
+      #boot .wrap { max-width: 480px; margin: 0 auto; padding: 24px 20px 40px; }
+      #boot .serif { font-family: Fraunces_700Bold, Georgia, serif; font-weight: normal; }
+      #boot .head { display: flex; align-items: center; justify-content: space-between; margin-top: 8px; }
+      #boot .title { font-size: 40px; line-height: 46px; letter-spacing: -0.8px; }
+      #boot .gear { width: 44px; height: 44px; flex: none; display: flex; align-items: center; justify-content: center; border: 1px solid var(--line); border-radius: 12px; background: var(--surface); }
+      /* 톱니바퀴: src/components/GearIcon.tsx와 같은 도형 (막대 4개 + 몸통 + 구멍) */
+      #boot .cog { position: relative; width: 22px; height: 22px; display: block; }
+      #boot .cog i { position: absolute; left: 8.5px; top: 0; width: 5px; height: 22px; border-radius: 1.5px; background: var(--ink); }
+      #boot .cog b { position: absolute; left: 3px; top: 3px; width: 16px; height: 16px; border-radius: 8px; background: var(--ink); }
+      #boot .cog u { position: absolute; left: 7.5px; top: 7.5px; width: 7px; height: 7px; border-radius: 3.5px; background: var(--surface); }
+      #boot .sub { font-size: 14px; line-height: 20px; color: var(--muted); margin: 4px 0 24px; }
+      #boot .goal { border: 1px solid var(--line); border-radius: 18px; padding: 14px 16px; margin-bottom: 10px; background: var(--surface); }
+      #boot .gcount { font-size: 16px; line-height: 22px; font-weight: 700; font-variant-numeric: tabular-nums; }
+      #boot .gnote { font-size: 13px; line-height: 18px; font-weight: 600; color: var(--muted); }
+      #boot .bands { display: flex; flex-direction: column; gap: 10px; }
+      #boot .band { display: flex; align-items: center; gap: 14px; border: 1px solid var(--line); border-radius: 18px; padding: 16px; background: var(--surface); }
+      #boot .k { font-size: 28px; line-height: 34px; width: 48px; flex: none; }
+      #boot .grow { flex: 1; }
+      #boot .top { display: flex; justify-content: space-between; align-items: center; }
+      #boot .name { font-weight: 700; font-size: 16px; line-height: 22px; }
+      #boot .prog { font-size: 13px; line-height: 18px; color: var(--muted); font-variant-numeric: tabular-nums; }
+      #boot .bar { height: 6px; border-radius: 3px; margin-top: 10px; overflow: hidden; background: var(--line); }
+      #boot .bar i { display: block; height: 100%; width: 0; border-radius: 3px; }
+      #boot .section { font-size: 13px; line-height: 18px; font-weight: 700; color: var(--muted); margin: 28px 0 8px 4px; }
+      #boot .group { border: 1px solid var(--line); border-radius: 18px; overflow: hidden; background: var(--surface); }
+      #boot .sep { height: 1px; margin-left: 16px; background: var(--line); }
+      #boot .row { display: flex; align-items: center; gap: 10px; min-height: 56px; padding: 10px 16px; }
+      #boot .label { flex: 1; font-size: 15px; line-height: 21px; }
+      #boot .hint { display: block; font-size: 12px; line-height: 16px; margin-top: 2px; color: var(--muted); }
+      #boot .count { font-size: 14px; line-height: 20px; color: var(--muted); font-variant-numeric: tabular-nums; }
+      #boot .chev { font-size: 20px; line-height: 22px; margin-left: -4px; color: var(--muted); }
+      #boot .note { font-size: 12px; line-height: 18px; margin-top: 24px; color: var(--muted); text-align: center; }
+    </style>
+    <script>
+      // 한 번 열면 앱 내용을 휴대폰에 저장해 두고, 다음부터는 인터넷 없이도 열리게 한다.
+      // 첫 화면이 뜨는 데 방해되지 않도록 3초 뒤에 저장을 시작한다.
+      if ('serviceWorker' in navigator && location.pathname.startsWith('/word3000')) {
+        window.addEventListener('load', function () {
+          setTimeout(function () {
+            navigator.serviceWorker.register('/word3000/sw.js', { scope: '/word3000/' });
+          }, 3000);
+        });
+      }
+    </script>
+  <link rel="icon" href="/word3000/favicon.ico"/><link rel="preload" href="/word3000/assets/node_modules/@expo-google-fonts/fraunces/600SemiBold/Fraunces_600SemiBold.e995588822b0867215ce518a9a79175b.ttf" as="font" type="font/ttf" crossorigin><link rel="preload" href="/word3000/assets/node_modules/@expo-google-fonts/fraunces/700Bold/Fraunces_700Bold.0c859ce19af0584bccfc6941addedf34.ttf" as="font" type="font/ttf" crossorigin><style>@font-face{font-family:Fraunces_600SemiBold;src:url(/word3000/assets/node_modules/@expo-google-fonts/fraunces/600SemiBold/Fraunces_600SemiBold.e995588822b0867215ce518a9a79175b.ttf) format("truetype");font-display:swap}@font-face{font-family:Fraunces_700Bold;src:url(/word3000/assets/node_modules/@expo-google-fonts/fraunces/700Bold/Fraunces_700Bold.0c859ce19af0584bccfc6941addedf34.ttf) format("truetype");font-display:swap}</style></head>
+
+  <body>
+    <noscript> You need to enable JavaScript to run this app. </noscript>
+    <!-- The root element for your Expo app. -->
+    <div id="root"></div>
+    <!-- 미리 그린 첫 화면: 앱이 준비되면 App.tsx가 지운다 -->
+    <div id="boot" aria-hidden="true">
+      <div class="wrap">
+        <div class="head"><h1 class="title serif">단어 3000</h1><span class="gear"><span class="cog"><i style="transform: rotate(0deg)"></i><i style="transform: rotate(45deg)"></i><i style="transform: rotate(90deg)"></i><i style="transform: rotate(135deg)"></i><b></b><u></u></span></span></div>
+        <p class="sub">가장 자주 쓰이는 영어 단어 3,000개</p>
+        <div class="goal"><div class="top"><span class="gcount" data-goal="count">오늘 0 / 20</span><span class="gnote" data-goal="note">20개 남음</span></div><div class="bar"><i data-goal="bar" style="background: var(--accent)"></i></div></div>
+        <div class="bands">
+          <div class="band"><span class="k serif" style="color: var(--b1)">1k</span><div class="grow"><div class="top"><span class="name">기초</span><span class="prog" data-prog="1">0 / 1,000</span></div><div class="bar"><i data-bar="1" style="background: var(--b1)"></i></div></div></div>
+          <div class="band"><span class="k serif" style="color: var(--b2)">2k</span><div class="grow"><div class="top"><span class="name">초급</span><span class="prog" data-prog="2">0 / 1,000</span></div><div class="bar"><i data-bar="2" style="background: var(--b2)"></i></div></div></div>
+          <div class="band"><span class="k serif" style="color: var(--b3)">3k</span><div class="grow"><div class="top"><span class="name">초중급</span><span class="prog" data-prog="3">0 / 1,000</span></div><div class="bar"><i data-bar="3" style="background: var(--b3)"></i></div></div></div>
+        </div>
+        <p class="section">퀴즈와 복습</p>
+        <div class="group">
+          <div class="row"><span class="label">뜻 맞히기 퀴즈<span class="hint" data-quiz>1k 단어 10문제</span></span><span class="chev">›</span></div>
+          <div class="sep"></div>
+          <div class="row"><span class="label">오늘의 복습<span class="hint">외운 단어를 잊을 때쯤 다시 보기</span></span><span class="count" data-count="due">0개</span><span class="chev">›</span></div>
+          <div class="sep"></div>
+          <div class="row"><span class="label">외운 단어 전체</span><span class="count" data-count="done">0개</span><span class="chev">›</span></div>
+          <div class="sep"></div>
+          <div class="row"><span class="label">어려운 단어 복습<span class="hint">5번 이상 헤맨 단어</span></span><span class="count" data-count="hard">0개</span><span class="chev">›</span></div>
+          <div class="sep"></div>
+          <div class="row"><span class="label">단어 찾기</span><span class="chev">›</span></div>
+        </div>
+        <p class="note">출처: Paul Nation BNC/COCA 1k~3k</p>
+      </div>
+    </div>
+    <script>
+      // 저장된 진도와 옵션을 읽어 미리 그린 화면에도 바로 반영한다 (단어 id: 1k=1~1000, 2k=1001~2000, 3k=2001~3000)
+      (function () {
+        var st = {};
+        try { st = JSON.parse(localStorage.getItem('w3000.v1') || '{}') || {}; } catch (e) {}
+        var done = st.done || [];
+        var counts = { 1: 0, 2: 0, 3: 0 };
+        done.forEach(function (id) { var b = Math.ceil(id / 1000); if (counts[b] !== undefined) counts[b]++; });
+        [1, 2, 3].forEach(function (b) {
+          var p = Math.round((counts[b] / 1000) * 100);
+          document.querySelector('[data-prog="' + b + '"]').textContent = counts[b].toLocaleString() + ' / 1,000';
+          document.querySelector('[data-bar="' + b + '"]').style.width = p + '%';
+        });
+        // 어려운 단어 기준(5번)은 src/lib/store.tsx의 HARD_MIN과 같다
+        var misses = st.misses || {};
+        var hard = Object.keys(misses).filter(function (k) { return misses[k] >= 5; }).length;
+        document.querySelector('[data-count="done"]').textContent = done.length.toLocaleString() + '개';
+        document.querySelector('[data-count="hard"]').textContent = hard.toLocaleString() + '개';
+        // 오늘의 복습: 다시 볼 날(reviews[id].due)이 오늘 이전인 외운 단어 (src/lib/store.tsx의 today()와 같은 날짜 계산)
+        var reviews = st.reviews || {};
+        var todayNo = Math.floor((Date.now() - new Date().getTimezoneOffset() * 60000) / 86400000);
+        var due = done.filter(function (id) { return reviews[id] && reviews[id].due <= todayNo; }).length;
+        document.querySelector('[data-count="due"]').textContent = due.toLocaleString() + '개';
+        // 오늘 목표와 연속 학습일 (src/lib/store.tsx의 goalStatus와 같은 계산)
+        var goal = [10, 20, 30, 50].indexOf(st.goal) >= 0 ? st.goal : 20;
+        var study = st.study || {};
+        var count = study.day === todayNo && study.ids ? study.ids.length : 0;
+        var streak = study.streakDay >= todayNo - 1 ? study.streak || 0 : 0;
+        var reached = count >= goal;
+        var left = Math.max(0, goal - count);
+        var note = reached ? '목표 달성 · ' + streak + '일 연속' : streak > 0 ? streak + '일 연속 · ' + left + '개 남음' : left + '개 남음';
+        document.querySelector('[data-goal="count"]').textContent = '오늘 ' + count + ' / ' + goal;
+        var noteEl = document.querySelector('[data-goal="note"]');
+        noteEl.textContent = note;
+        if (reached) noteEl.style.color = 'var(--b1)';
+        var barEl = document.querySelector('[data-goal="bar"]');
+        barEl.style.width = Math.min(100, Math.round((count / goal) * 100)) + '%';
+        if (reached) barEl.style.background = 'var(--b1)';
+        document.querySelector('[data-quiz]').textContent = (st.lastBand === 2 || st.lastBand === 3 ? st.lastBand : 1) + 'k 단어 10문제';
+      })();
+    </script>
+  <script src="/word3000/_expo/static/js/web/index-6d00a71823bc27f2c3adf43d97e6695a.js" defer></script>
+</body>
+</html>
